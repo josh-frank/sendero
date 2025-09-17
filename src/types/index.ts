@@ -37,6 +37,12 @@ export interface HandleProps {
     };
 }
 
+export interface Transformation {
+    translate: [number, number];
+    scale: [number, number];
+    rotate: number;
+}
+
 // Re-export types from other modules for convenience
 export type { RootState, AppDispatch } from '../redux/store';
 export type { ArtboardState } from '../redux/artboardSlice';

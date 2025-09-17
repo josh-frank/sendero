@@ -13,8 +13,9 @@ const StyledInput = styled.input.attrs( ( { characterLength } ) => ( {
 const CommandRow = ( { fullPath, commandIndex, commandEdit, setCommandEdit, dispatch, dark } ) => {
     const parsedCommand = fullPath.parsedCommands[ commandIndex ];
     let commandToUpdate = parsedCommand.isRelative() ? parsedCommand.relativeCommand : parsedCommand.absoluteCommand;
+    // H and V commands both have only 1 parameter - keep the first one
     if ( parsedCommand.commandLetter.toLowerCase() === "h" ) commandToUpdate = commandToUpdate.slice( 0, 1 );
-    else if ( parsedCommand.commandLetter.toLowerCase() === "v" ) commandToUpdate = commandToUpdate.slice( 1 );
+    else if ( parsedCommand.commandLetter.toLowerCase() === "v" ) commandToUpdate = commandToUpdate.slice( 0, 1 );
     return <div className="command-row">
         <button
             onClick={ () => {

@@ -1,9 +1,13 @@
 import { useAppDispatch, useAppSelector } from "../../types";
+import type { Transformation } from "../../types";
 import { updateActiveShape } from "../../redux/shapesSlice";
 
 import { Path } from "../../utilities/PathParser";
 
-export default function TransformPanel( { transformation, setTransformation } ) {
+export default function TransformPanel( { transformation, setTransformation }: {
+    transformation: Transformation;
+    setTransformation: (transformation: Transformation) => void;
+} ) {
 
     const dispatch = useAppDispatch();
 
@@ -19,7 +23,9 @@ export default function TransformPanel( { transformation, setTransformation } ) 
             <button
                 disabled={ !activeShape }
                 onClick={ () => {
-                    dispatch( updateActiveShape( activePath.absolute() ) );
+                    if (activePath) {
+                        dispatch( updateActiveShape( activePath.absolute() ) );
+                    }
                 } }
             >
                 𝙈 <b>Absolute</b>
@@ -27,7 +33,9 @@ export default function TransformPanel( { transformation, setTransformation } ) 
             <button
                 disabled={ !activeShape }
                 onClick={ () => {
-                    dispatch( updateActiveShape( activePath.relative() ) )
+                    if (activePath) {
+                        dispatch( updateActiveShape( activePath.relative() ) );
+                    }
                 } }
             >
                 𝙢 <b>Relative</b>
@@ -35,7 +43,9 @@ export default function TransformPanel( { transformation, setTransformation } ) 
             <button
                 disabled={ !activeShape }
                 onClick={ () => {
-                    dispatch( updateActiveShape( activePath.normalized() ) )
+                    if (activePath) {
+                        dispatch( updateActiveShape( activePath.normalized() ) );
+                    }
                 } }
             >
                 𝗖 <b>Normalized</b>
@@ -45,8 +55,10 @@ export default function TransformPanel( { transformation, setTransformation } ) 
             <button
                 disabled={ !activeShape }
                 onClick={ () => {
-                    activePath.translate( transformation.translate[ 0 ], transformation.translate[ 1 ] )
-                    dispatch( updateActiveShape( activePath.toString() ) );
+                    if (activePath) {
+                        activePath.translate( transformation.translate[ 0 ], transformation.translate[ 1 ] );
+                        dispatch( updateActiveShape( activePath.toString() ) );
+                    }
                 } }
             >
                 Translate
@@ -70,8 +82,10 @@ export default function TransformPanel( { transformation, setTransformation } ) 
             <button
                 disabled={ !activeShape }
                 onClick={ () => {
-                    activePath.scale( transformation.scale[ 0 ], transformation.scale[ 1 ] )
-                    dispatch( updateActiveShape( activePath.toString() ) );
+                    if (activePath) {
+                        activePath.scale( transformation.scale[ 0 ], transformation.scale[ 1 ] );
+                        dispatch( updateActiveShape( activePath.toString() ) );
+                    }
                 } }
             >
                 Scale
@@ -91,11 +105,34 @@ export default function TransformPanel( { transformation, setTransformation } ) 
                 onChange={ changeEvent => setTransformation( { ...transformation, scale: [ transformation.scale[ 0 ], parseInt( changeEvent.target.value ) ] } ) }
             />
         </section>
+        <section className="menu-row">
+            <button
+                disabled={ !activeShape }
+                onClick={ () => {
+                    if (activePath) {
+                        activePath.rotate( transformation.rotate );
+                        dispatch( updateActiveShape( activePath.toString() ) );
+                    }
+                } }
+            >
+                🔄 Rotate
+            </button>
+            <label htmlFor="rotateAngle">Angle:</label>
+            <input
+                type="number"
+                name="rotateAngle"
+                value={ activeShape ? transformation.rotate : "" }
+                onChange={ changeEvent => setTransformation( { ...transformation, rotate: parseInt( changeEvent.target.value ) } ) }
+            />
+            <span>°</span>
+        </section>
         <button
             disabled={ !activeShape }
             onClick={ () => {
-                activePath.snapToGrid( gridInterval );
-                dispatch( updateActiveShape( activePath.toString() ) );
+                if (activePath) {
+                    activePath.snapToGrid( gridInterval );
+                    dispatch( updateActiveShape( activePath.toString() ) );
+                }
             } }
         >
             👌 <b>Snap path to grid</b>

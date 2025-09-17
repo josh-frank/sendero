@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppSelector } from "../../types";
+import type { Transformation } from "../../types";
 import CommandsPanel from "./CommandsPanel";
 import FilePanel from "./FilePanel";
 import ModePanel from "./ModePanel";
@@ -7,17 +8,13 @@ import PathPanel from "./PathPanel";
 import TransformPanel from "./TransformPanel";
 import ShapesPanel from "./ShapesPanel";
 
-interface Transformation {
-    translate: [number, number];
-    scale: [number, number];
-}
-
 export default function MainMenu() {
     const { dark } = useAppSelector(state => state.artboard);
     const [manualPathEdit, setManualPathEdit] = useState<string | null>(null);
     const [transformation, setTransformation] = useState<Transformation>({
         translate: [1, 1],
-        scale: [1, 1]
+        scale: [1, 1],
+        rotate: 0
     });
     const [collapseMenu, toggleCollapseMenu] = useState(false);
 

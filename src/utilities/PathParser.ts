@@ -1,5 +1,3 @@
-import { arcToCubicBeziers } from "./arcToCubicBeziers";
-
 const round = (value: number, decimals: number): number => 
     Math.round(value * (decimals ** 100)) / (decimals ** 100);
 
@@ -152,8 +150,132 @@ export class PathParser {
                 relativeCommand: [...originalValues],
                 absoluteCommand: [...absoluteValues],
                 isRelative: function() { return this.commandLetter.toLowerCase() === this.commandLetter; },
-                setAbsolute: function() { this.commandLetter = this.commandLetter.toUpperCase(); },
-                setRelative: function() { this.commandLetter = this.commandLetter.toLowerCase(); },
+                setAbsolute: function() { 
+                    const commandType = this.commandLetter.toLowerCase();
+                    const currentPoint = this.startPoint;
+                    
+                    // Only convert if currently relative
+                    if (this.commandLetter.toLowerCase() === this.commandLetter && commandType !== 'z') {
+                        switch (commandType) {
+                            case 'm':
+                            case 'l':
+                                // Move/Line: convert relative to absolute
+                                this.originalValues = [
+                                    currentPoint[0] + this.originalValues[0],
+                                    currentPoint[1] + this.originalValues[1]
+                                ];
+                                break;
+                            case 'h':
+                                // Horizontal: convert relative to absolute
+                                this.originalValues = [currentPoint[0] + this.originalValues[0]];
+                                break;
+                            case 'v':
+                                // Vertical: convert relative to absolute  
+                                this.originalValues = [currentPoint[1] + this.originalValues[0]];
+                                break;
+                            case 'c':
+                                // Cubic bezier: convert all points to absolute
+                                this.originalValues = [
+                                    currentPoint[0] + this.originalValues[0], currentPoint[1] + this.originalValues[1],
+                                    currentPoint[0] + this.originalValues[2], currentPoint[1] + this.originalValues[3],
+                                    currentPoint[0] + this.originalValues[4], currentPoint[1] + this.originalValues[5]
+                                ];
+                                break;
+                            case 's':
+                                // Smooth cubic: convert points to absolute
+                                this.originalValues = [
+                                    currentPoint[0] + this.originalValues[0], currentPoint[1] + this.originalValues[1],
+                                    currentPoint[0] + this.originalValues[2], currentPoint[1] + this.originalValues[3]
+                                ];
+                                break;
+                            case 'q':
+                                // Quadratic: convert points to absolute
+                                this.originalValues = [
+                                    currentPoint[0] + this.originalValues[0], currentPoint[1] + this.originalValues[1],
+                                    currentPoint[0] + this.originalValues[2], currentPoint[1] + this.originalValues[3]
+                                ];
+                                break;
+                            case 't':
+                                // Smooth quadratic: convert point to absolute
+                                this.originalValues = [
+                                    currentPoint[0] + this.originalValues[0], currentPoint[1] + this.originalValues[1]
+                                ];
+                                break;
+                            case 'a':
+                                // Arc: convert endpoint to absolute (keep radii/flags unchanged)
+                                this.originalValues = [
+                                    this.originalValues[0], this.originalValues[1], this.originalValues[2],
+                                    this.originalValues[3], this.originalValues[4],
+                                    currentPoint[0] + this.originalValues[5], currentPoint[1] + this.originalValues[6]
+                                ];
+                                break;
+                        }
+                        this.commandLetter = this.commandLetter.toUpperCase();
+                    }
+                },
+                setRelative: function() { 
+                    const commandType = this.commandLetter.toLowerCase();
+                    const currentPoint = this.startPoint;
+                    
+                    // Only convert if currently absolute
+                    if (this.commandLetter.toUpperCase() === this.commandLetter && commandType !== 'z') {
+                        switch (commandType) {
+                            case 'm':
+                            case 'l':
+                                // Move/Line: convert absolute to relative
+                                this.originalValues = [
+                                    this.originalValues[0] - currentPoint[0],
+                                    this.originalValues[1] - currentPoint[1]
+                                ];
+                                break;
+                            case 'h':
+                                // Horizontal: convert absolute to relative
+                                this.originalValues = [this.originalValues[0] - currentPoint[0]];
+                                break;
+                            case 'v':
+                                // Vertical: convert absolute to relative
+                                this.originalValues = [this.originalValues[0] - currentPoint[1]];
+                                break;
+                            case 'c':
+                                // Cubic bezier: convert all points to relative
+                                this.originalValues = [
+                                    this.originalValues[0] - currentPoint[0], this.originalValues[1] - currentPoint[1],
+                                    this.originalValues[2] - currentPoint[0], this.originalValues[3] - currentPoint[1],
+                                    this.originalValues[4] - currentPoint[0], this.originalValues[5] - currentPoint[1]
+                                ];
+                                break;
+                            case 's':
+                                // Smooth cubic: convert points to relative
+                                this.originalValues = [
+                                    this.originalValues[0] - currentPoint[0], this.originalValues[1] - currentPoint[1],
+                                    this.originalValues[2] - currentPoint[0], this.originalValues[3] - currentPoint[1]
+                                ];
+                                break;
+                            case 'q':
+                                // Quadratic: convert points to relative
+                                this.originalValues = [
+                                    this.originalValues[0] - currentPoint[0], this.originalValues[1] - currentPoint[1],
+                                    this.originalValues[2] - currentPoint[0], this.originalValues[3] - currentPoint[1]
+                                ];
+                                break;
+                            case 't':
+                                // Smooth quadratic: convert point to relative
+                                this.originalValues = [
+                                    this.originalValues[0] - currentPoint[0], this.originalValues[1] - currentPoint[1]
+                                ];
+                                break;
+                            case 'a':
+                                // Arc: convert endpoint to relative (keep radii/flags unchanged)
+                                this.originalValues = [
+                                    this.originalValues[0], this.originalValues[1], this.originalValues[2],
+                                    this.originalValues[3], this.originalValues[4],
+                                    this.originalValues[5] - currentPoint[0], this.originalValues[6] - currentPoint[1]
+                                ];
+                                break;
+                        }
+                        this.commandLetter = this.commandLetter.toLowerCase();
+                    }
+                },
                 parse: function(updatedCommand: (string | number)[]) {
                     this.commandLetter = updatedCommand[0] as string;
                     this.originalValues = updatedCommand.slice(1) as number[];
@@ -193,10 +315,8 @@ export class PathParser {
 
 export class Path {
     public parsedCommands: ParsedCommand[];
-    private rawPath: string;
 
     constructor(pathString: string) {
-        this.rawPath = pathString;
         const rawComponents = PathParser.parseRaw(pathString);
         this.parsedCommands = PathParser.parseAbsolute(rawComponents);
     }
@@ -206,26 +326,571 @@ export class Path {
     }
 
     absolute(): string {
+        let currentPoint: Point = [0, 0];
         const absoluteCommands = this.parsedCommands.map(cmd => {
             const newCmd = { ...cmd };
-            newCmd.setAbsolute();
+            const commandType = newCmd.commandLetter.toLowerCase();
+            
+            // Convert relative commands to absolute by adding current position
+            if (newCmd.commandLetter.toLowerCase() === newCmd.commandLetter) {
+                // This is a relative command, convert to absolute
+                switch (commandType) {
+                    case 'm':
+                    case 'l':
+                        // Move/Line: [x, y] → [currentX + x, currentY + y]
+                        newCmd.originalValues = [
+                            currentPoint[0] + newCmd.originalValues[0],
+                            currentPoint[1] + newCmd.originalValues[1]
+                        ];
+                        break;
+                    case 'h':
+                        // Horizontal: [x] → [currentX + x]
+                        newCmd.originalValues = [currentPoint[0] + newCmd.originalValues[0]];
+                        break;
+                    case 'v':
+                        // Vertical: [y] → [currentY + y]
+                        newCmd.originalValues = [currentPoint[1] + newCmd.originalValues[0]];
+                        break;
+                    case 'c':
+                        // Cubic bezier: [x1, y1, x2, y2, x, y] → all relative to current
+                        newCmd.originalValues = [
+                            currentPoint[0] + newCmd.originalValues[0], // x1
+                            currentPoint[1] + newCmd.originalValues[1], // y1
+                            currentPoint[0] + newCmd.originalValues[2], // x2
+                            currentPoint[1] + newCmd.originalValues[3], // y2
+                            currentPoint[0] + newCmd.originalValues[4], // x
+                            currentPoint[1] + newCmd.originalValues[5]  // y
+                        ];
+                        break;
+                    case 's':
+                        // Smooth cubic: [x2, y2, x, y] → relative to current
+                        newCmd.originalValues = [
+                            currentPoint[0] + newCmd.originalValues[0], // x2
+                            currentPoint[1] + newCmd.originalValues[1], // y2
+                            currentPoint[0] + newCmd.originalValues[2], // x
+                            currentPoint[1] + newCmd.originalValues[3]  // y
+                        ];
+                        break;
+                    case 'q':
+                        // Quadratic: [x1, y1, x, y] → relative to current
+                        newCmd.originalValues = [
+                            currentPoint[0] + newCmd.originalValues[0], // x1
+                            currentPoint[1] + newCmd.originalValues[1], // y1
+                            currentPoint[0] + newCmd.originalValues[2], // x
+                            currentPoint[1] + newCmd.originalValues[3]  // y
+                        ];
+                        break;
+                    case 't':
+                        // Smooth quadratic: [x, y] → relative to current
+                        newCmd.originalValues = [
+                            currentPoint[0] + newCmd.originalValues[0], // x
+                            currentPoint[1] + newCmd.originalValues[1]  // y
+                        ];
+                        break;
+                    case 'a':
+                        // Arc: [rx, ry, rotation, large-arc, sweep, x, y] → only x,y are relative
+                        newCmd.originalValues = [
+                            newCmd.originalValues[0], // rx (unchanged)
+                            newCmd.originalValues[1], // ry (unchanged)
+                            newCmd.originalValues[2], // rotation (unchanged)
+                            newCmd.originalValues[3], // large-arc-flag (unchanged)
+                            newCmd.originalValues[4], // sweep-flag (unchanged)
+                            currentPoint[0] + newCmd.originalValues[5], // x
+                            currentPoint[1] + newCmd.originalValues[6]  // y
+                        ];
+                        break;
+                }
+                
+                // Convert to uppercase (absolute command)
+                newCmd.commandLetter = newCmd.commandLetter.toUpperCase();
+            }
+            
+            // Update current position to the end point of this command
+            currentPoint = [...newCmd.endPoint];
+            
             return newCmd;
         });
+        
         return PathParser.toString(absoluteCommands);
     }
 
     relative(): string {
+        let currentPoint: Point = [0, 0];
         const relativeCommands = this.parsedCommands.map(cmd => {
             const newCmd = { ...cmd };
-            newCmd.setRelative();
+            const commandType = newCmd.commandLetter.toLowerCase();
+            
+            // Convert absolute commands to relative by subtracting current position
+            if (newCmd.commandLetter.toUpperCase() === newCmd.commandLetter && commandType !== 'z') {
+                // This is an absolute command, convert to relative
+                switch (commandType) {
+                    case 'm':
+                    case 'l':
+                        // Move/Line: [x, y] → [x - currentX, y - currentY]
+                        newCmd.originalValues = [
+                            newCmd.originalValues[0] - currentPoint[0],
+                            newCmd.originalValues[1] - currentPoint[1]
+                        ];
+                        break;
+                    case 'h':
+                        // Horizontal: [x] → [x - currentX]
+                        newCmd.originalValues = [newCmd.originalValues[0] - currentPoint[0]];
+                        break;
+                    case 'v':
+                        // Vertical: [y] → [y - currentY]
+                        newCmd.originalValues = [newCmd.originalValues[0] - currentPoint[1]];
+                        break;
+                    case 'c':
+                        // Cubic bezier: make all coordinates relative to current
+                        newCmd.originalValues = [
+                            newCmd.originalValues[0] - currentPoint[0], // x1
+                            newCmd.originalValues[1] - currentPoint[1], // y1
+                            newCmd.originalValues[2] - currentPoint[0], // x2
+                            newCmd.originalValues[3] - currentPoint[1], // y2
+                            newCmd.originalValues[4] - currentPoint[0], // x
+                            newCmd.originalValues[5] - currentPoint[1]  // y
+                        ];
+                        break;
+                    case 's':
+                        // Smooth cubic: make coordinates relative to current
+                        newCmd.originalValues = [
+                            newCmd.originalValues[0] - currentPoint[0], // x2
+                            newCmd.originalValues[1] - currentPoint[1], // y2
+                            newCmd.originalValues[2] - currentPoint[0], // x
+                            newCmd.originalValues[3] - currentPoint[1]  // y
+                        ];
+                        break;
+                    case 'q':
+                        // Quadratic: make coordinates relative to current
+                        newCmd.originalValues = [
+                            newCmd.originalValues[0] - currentPoint[0], // x1
+                            newCmd.originalValues[1] - currentPoint[1], // y1
+                            newCmd.originalValues[2] - currentPoint[0], // x
+                            newCmd.originalValues[3] - currentPoint[1]  // y
+                        ];
+                        break;
+                    case 't':
+                        // Smooth quadratic: make coordinates relative to current
+                        newCmd.originalValues = [
+                            newCmd.originalValues[0] - currentPoint[0], // x
+                            newCmd.originalValues[1] - currentPoint[1]  // y
+                        ];
+                        break;
+                    case 'a':
+                        // Arc: only x,y coordinates are relative
+                        newCmd.originalValues = [
+                            newCmd.originalValues[0], // rx (unchanged)
+                            newCmd.originalValues[1], // ry (unchanged)
+                            newCmd.originalValues[2], // rotation (unchanged)
+                            newCmd.originalValues[3], // large-arc-flag (unchanged)
+                            newCmd.originalValues[4], // sweep-flag (unchanged)
+                            newCmd.originalValues[5] - currentPoint[0], // x
+                            newCmd.originalValues[6] - currentPoint[1]  // y
+                        ];
+                        break;
+                }
+                
+                // Convert to lowercase (relative command)
+                newCmd.commandLetter = newCmd.commandLetter.toLowerCase();
+            }
+            
+            // Update current position to the end point of this command
+            currentPoint = [...newCmd.endPoint];
+            
             return newCmd;
         });
+        
         return PathParser.toString(relativeCommands);
     }
 
     normalized(): string {
         // Convert all commands to absolute for normalization
         return this.absolute();
+    }
+
+    translate(deltaX: number, deltaY: number): void {
+        // Move all commands by the delta amounts
+        this.parsedCommands.forEach(cmd => {
+            const commandType = cmd.commandLetter.toLowerCase();
+            
+            switch (commandType) {
+                case 'm':
+                case 'l':
+                    // Move/Line: adjust endpoint
+                    if (cmd.commandLetter.toUpperCase() === cmd.commandLetter) {
+                        // Absolute: add delta to coordinates
+                        cmd.originalValues[0] += deltaX;
+                        cmd.originalValues[1] += deltaY;
+                    }
+                    // Relative commands don't change with translation
+                    break;
+                case 'h':
+                    // Horizontal: only affects absolute commands
+                    if (cmd.commandLetter.toUpperCase() === cmd.commandLetter) {
+                        cmd.originalValues[0] += deltaX;
+                    }
+                    break;
+                case 'v':
+                    // Vertical: only affects absolute commands
+                    if (cmd.commandLetter.toUpperCase() === cmd.commandLetter) {
+                        cmd.originalValues[0] += deltaY;
+                    }
+                    break;
+                case 'c':
+                    // Cubic bezier: adjust all control points and endpoint
+                    if (cmd.commandLetter.toUpperCase() === cmd.commandLetter) {
+                        cmd.originalValues[0] += deltaX; // x1
+                        cmd.originalValues[1] += deltaY; // y1
+                        cmd.originalValues[2] += deltaX; // x2
+                        cmd.originalValues[3] += deltaY; // y2
+                        cmd.originalValues[4] += deltaX; // x
+                        cmd.originalValues[5] += deltaY; // y
+                    }
+                    break;
+                case 's':
+                    // Smooth cubic: adjust control point and endpoint
+                    if (cmd.commandLetter.toUpperCase() === cmd.commandLetter) {
+                        cmd.originalValues[0] += deltaX; // x2
+                        cmd.originalValues[1] += deltaY; // y2
+                        cmd.originalValues[2] += deltaX; // x
+                        cmd.originalValues[3] += deltaY; // y
+                    }
+                    break;
+                case 'q':
+                    // Quadratic: adjust control point and endpoint
+                    if (cmd.commandLetter.toUpperCase() === cmd.commandLetter) {
+                        cmd.originalValues[0] += deltaX; // x1
+                        cmd.originalValues[1] += deltaY; // y1
+                        cmd.originalValues[2] += deltaX; // x
+                        cmd.originalValues[3] += deltaY; // y
+                    }
+                    break;
+                case 't':
+                    // Smooth quadratic: adjust endpoint
+                    if (cmd.commandLetter.toUpperCase() === cmd.commandLetter) {
+                        cmd.originalValues[0] += deltaX; // x
+                        cmd.originalValues[1] += deltaY; // y
+                    }
+                    break;
+                case 'a':
+                    // Arc: only adjust endpoint
+                    if (cmd.commandLetter.toUpperCase() === cmd.commandLetter) {
+                        cmd.originalValues[5] += deltaX; // x
+                        cmd.originalValues[6] += deltaY; // y
+                    }
+                    break;
+            }
+            
+            // Update end point
+            if (commandType !== 'z') {
+                cmd.endPoint = [cmd.endPoint[0] + deltaX, cmd.endPoint[1] + deltaY];
+            }
+        });
+    }
+
+    scale(scaleX: number, scaleY: number): void {
+        // Scale all coordinates by the scale factors
+        this.parsedCommands.forEach(cmd => {
+            const commandType = cmd.commandLetter.toLowerCase();
+            
+            switch (commandType) {
+                case 'm':
+                case 'l':
+                    // Move/Line: scale coordinates
+                    cmd.originalValues[0] *= scaleX;
+                    cmd.originalValues[1] *= scaleY;
+                    break;
+                case 'h':
+                    // Horizontal: scale X coordinate
+                    cmd.originalValues[0] *= scaleX;
+                    break;
+                case 'v':
+                    // Vertical: scale Y coordinate
+                    cmd.originalValues[0] *= scaleY;
+                    break;
+                case 'c':
+                    // Cubic bezier: scale all coordinates
+                    cmd.originalValues[0] *= scaleX; // x1
+                    cmd.originalValues[1] *= scaleY; // y1
+                    cmd.originalValues[2] *= scaleX; // x2
+                    cmd.originalValues[3] *= scaleY; // y2
+                    cmd.originalValues[4] *= scaleX; // x
+                    cmd.originalValues[5] *= scaleY; // y
+                    break;
+                case 's':
+                    // Smooth cubic: scale all coordinates
+                    cmd.originalValues[0] *= scaleX; // x2
+                    cmd.originalValues[1] *= scaleY; // y2
+                    cmd.originalValues[2] *= scaleX; // x
+                    cmd.originalValues[3] *= scaleY; // y
+                    break;
+                case 'q':
+                    // Quadratic: scale all coordinates
+                    cmd.originalValues[0] *= scaleX; // x1
+                    cmd.originalValues[1] *= scaleY; // y1
+                    cmd.originalValues[2] *= scaleX; // x
+                    cmd.originalValues[3] *= scaleY; // y
+                    break;
+                case 't':
+                    // Smooth quadratic: scale coordinates
+                    cmd.originalValues[0] *= scaleX; // x
+                    cmd.originalValues[1] *= scaleY; // y
+                    break;
+                case 'a':
+                    // Arc: scale radii and endpoint (keep flags unchanged)
+                    cmd.originalValues[0] *= scaleX; // rx
+                    cmd.originalValues[1] *= scaleY; // ry
+                    // rotation, large-arc-flag, sweep-flag unchanged
+                    cmd.originalValues[5] *= scaleX; // x
+                    cmd.originalValues[6] *= scaleY; // y
+                    break;
+            }
+            
+            // Update end point
+            if (commandType !== 'z') {
+                cmd.endPoint = [cmd.endPoint[0] * scaleX, cmd.endPoint[1] * scaleY];
+            }
+        });
+    }
+
+    snapToGrid(gridInterval: number): void {
+        // Snap all coordinates to the nearest grid point
+        const snapToGrid = (value: number): number => 
+            Math.round(value / gridInterval) * gridInterval;
+        
+        this.parsedCommands.forEach(cmd => {
+            const commandType = cmd.commandLetter.toLowerCase();
+            
+            switch (commandType) {
+                case 'm':
+                case 'l':
+                    // Move/Line: snap coordinates
+                    cmd.originalValues[0] = snapToGrid(cmd.originalValues[0]);
+                    cmd.originalValues[1] = snapToGrid(cmd.originalValues[1]);
+                    break;
+                case 'h':
+                    // Horizontal: snap X coordinate
+                    cmd.originalValues[0] = snapToGrid(cmd.originalValues[0]);
+                    break;
+                case 'v':
+                    // Vertical: snap Y coordinate
+                    cmd.originalValues[0] = snapToGrid(cmd.originalValues[0]);
+                    break;
+                case 'c':
+                    // Cubic bezier: snap all coordinates
+                    cmd.originalValues[0] = snapToGrid(cmd.originalValues[0]); // x1
+                    cmd.originalValues[1] = snapToGrid(cmd.originalValues[1]); // y1
+                    cmd.originalValues[2] = snapToGrid(cmd.originalValues[2]); // x2
+                    cmd.originalValues[3] = snapToGrid(cmd.originalValues[3]); // y2
+                    cmd.originalValues[4] = snapToGrid(cmd.originalValues[4]); // x
+                    cmd.originalValues[5] = snapToGrid(cmd.originalValues[5]); // y
+                    break;
+                case 's':
+                    // Smooth cubic: snap all coordinates
+                    cmd.originalValues[0] = snapToGrid(cmd.originalValues[0]); // x2
+                    cmd.originalValues[1] = snapToGrid(cmd.originalValues[1]); // y2
+                    cmd.originalValues[2] = snapToGrid(cmd.originalValues[2]); // x
+                    cmd.originalValues[3] = snapToGrid(cmd.originalValues[3]); // y
+                    break;
+                case 'q':
+                    // Quadratic: snap all coordinates
+                    cmd.originalValues[0] = snapToGrid(cmd.originalValues[0]); // x1
+                    cmd.originalValues[1] = snapToGrid(cmd.originalValues[1]); // y1
+                    cmd.originalValues[2] = snapToGrid(cmd.originalValues[2]); // x
+                    cmd.originalValues[3] = snapToGrid(cmd.originalValues[3]); // y
+                    break;
+                case 't':
+                    // Smooth quadratic: snap coordinates
+                    cmd.originalValues[0] = snapToGrid(cmd.originalValues[0]); // x
+                    cmd.originalValues[1] = snapToGrid(cmd.originalValues[1]); // y
+                    break;
+                case 'a':
+                    // Arc: snap radii and endpoint (keep flags unchanged)
+                    cmd.originalValues[0] = snapToGrid(cmd.originalValues[0]); // rx
+                    cmd.originalValues[1] = snapToGrid(cmd.originalValues[1]); // ry
+                    // rotation, large-arc-flag, sweep-flag unchanged
+                    cmd.originalValues[5] = snapToGrid(cmd.originalValues[5]); // x
+                    cmd.originalValues[6] = snapToGrid(cmd.originalValues[6]); // y
+                    break;
+            }
+            
+            // Update end point
+            if (commandType !== 'z') {
+                cmd.endPoint = [snapToGrid(cmd.endPoint[0]), snapToGrid(cmd.endPoint[1])];
+            }
+        });
+    }
+
+    rotate(angleDegrees: number, centerX?: number, centerY?: number): void {
+        // Simple approach: convert to absolute, rotate all points, reconstruct
+        const originalPath = this.toString();
+        
+        // Convert to absolute coordinates first
+        const absolutePath = this.absolute();
+        
+        // Parse the absolute path to get clean absolute commands
+        const tempPath = new Path(absolutePath);
+        
+        // Calculate center if not provided
+        let rotationCenterX = centerX;
+        let rotationCenterY = centerY;
+        
+        if (rotationCenterX === undefined || rotationCenterY === undefined) {
+            const bounds = tempPath.getBounds();
+            rotationCenterX = bounds.centerX;
+            rotationCenterY = bounds.centerY;
+        }
+        
+        // Convert angle to radians and create rotation matrix
+        const angleRad = (angleDegrees * Math.PI) / 180;
+        const cos = Math.cos(angleRad);
+        const sin = Math.sin(angleRad);
+        
+        const rotatePoint = (x: number, y: number): [number, number] => {
+            const translatedX = x - rotationCenterX!;
+            const translatedY = y - rotationCenterY!;
+            
+            const rotatedX = translatedX * cos - translatedY * sin;
+            const rotatedY = translatedX * sin + translatedY * cos;
+            
+            return [rotatedX + rotationCenterX!, rotatedY + rotationCenterY!];
+        };
+        
+        // Rotate all points in the absolute path
+        tempPath.parsedCommands.forEach(cmd => {
+            const commandType = cmd.commandLetter.toLowerCase();
+            
+            switch (commandType) {
+                case 'm':
+                case 'l':
+                    const [newX, newY] = rotatePoint(cmd.originalValues[0], cmd.originalValues[1]);
+                    cmd.originalValues[0] = newX;
+                    cmd.originalValues[1] = newY;
+                    cmd.endPoint = [newX, newY];
+                    break;
+                case 'h':
+                    // Convert H to L since rotation breaks horizontal constraint
+                    const [rotatedHX, rotatedHY] = rotatePoint(cmd.originalValues[0], cmd.endPoint[1]);
+                    cmd.commandLetter = 'L';
+                    cmd.originalValues = [rotatedHX, rotatedHY];
+                    cmd.endPoint = [rotatedHX, rotatedHY];
+                    break;
+                case 'v':
+                    // Convert V to L since rotation breaks vertical constraint
+                    const [rotatedVX, rotatedVY] = rotatePoint(cmd.endPoint[0], cmd.originalValues[0]);
+                    cmd.commandLetter = 'L';
+                    cmd.originalValues = [rotatedVX, rotatedVY];
+                    cmd.endPoint = [rotatedVX, rotatedVY];
+                    break;
+                case 'c':
+                    // Rotate all control points and endpoint
+                    const [x1, y1] = rotatePoint(cmd.originalValues[0], cmd.originalValues[1]);
+                    const [x2, y2] = rotatePoint(cmd.originalValues[2], cmd.originalValues[3]);
+                    const [x, y] = rotatePoint(cmd.originalValues[4], cmd.originalValues[5]);
+                    cmd.originalValues = [x1, y1, x2, y2, x, y];
+                    cmd.endPoint = [x, y];
+                    break;
+                case 's':
+                    const [sx2, sy2] = rotatePoint(cmd.originalValues[0], cmd.originalValues[1]);
+                    const [sx, sy] = rotatePoint(cmd.originalValues[2], cmd.originalValues[3]);
+                    cmd.originalValues = [sx2, sy2, sx, sy];
+                    cmd.endPoint = [sx, sy];
+                    break;
+                case 'q':
+                    const [qx1, qy1] = rotatePoint(cmd.originalValues[0], cmd.originalValues[1]);
+                    const [qx, qy] = rotatePoint(cmd.originalValues[2], cmd.originalValues[3]);
+                    cmd.originalValues = [qx1, qy1, qx, qy];
+                    cmd.endPoint = [qx, qy];
+                    break;
+                case 't':
+                    const [tx, ty] = rotatePoint(cmd.originalValues[0], cmd.originalValues[1]);
+                    cmd.originalValues = [tx, ty];
+                    cmd.endPoint = [tx, ty];
+                    break;
+                case 'a':
+                    // Rotate endpoint and add rotation to arc's internal angle
+                    const [ax, ay] = rotatePoint(cmd.originalValues[5], cmd.originalValues[6]);
+                    cmd.originalValues[2] = (cmd.originalValues[2] + angleDegrees) % 360;
+                    cmd.originalValues[5] = ax;
+                    cmd.originalValues[6] = ay;
+                    cmd.endPoint = [ax, ay];
+                    break;
+            }
+        });
+        
+        // Replace our commands with the rotated absolute commands
+        this.parsedCommands = tempPath.parsedCommands;
+    }
+
+    getBounds(): { minX: number; minY: number; maxX: number; maxY: number; centerX: number; centerY: number } {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        
+        this.parsedCommands.forEach(cmd => {
+            const commandType = cmd.commandLetter.toLowerCase();
+            
+            // Check all coordinate points in each command
+            switch (commandType) {
+                case 'm':
+                case 'l':
+                    minX = Math.min(minX, cmd.originalValues[0]);
+                    minY = Math.min(minY, cmd.originalValues[1]);
+                    maxX = Math.max(maxX, cmd.originalValues[0]);
+                    maxY = Math.max(maxY, cmd.originalValues[1]);
+                    break;
+                case 'h':
+                    minX = Math.min(minX, cmd.originalValues[0]);
+                    maxX = Math.max(maxX, cmd.originalValues[0]);
+                    break;
+                case 'v':
+                    minY = Math.min(minY, cmd.originalValues[0]);
+                    maxY = Math.max(maxY, cmd.originalValues[0]);
+                    break;
+                case 'c':
+                    // Check all control points and endpoint
+                    for (let i = 0; i < 6; i += 2) {
+                        minX = Math.min(minX, cmd.originalValues[i]);
+                        minY = Math.min(minY, cmd.originalValues[i + 1]);
+                        maxX = Math.max(maxX, cmd.originalValues[i]);
+                        maxY = Math.max(maxY, cmd.originalValues[i + 1]);
+                    }
+                    break;
+                case 's':
+                case 'q':
+                    // Check control point and endpoint
+                    for (let i = 0; i < 4; i += 2) {
+                        minX = Math.min(minX, cmd.originalValues[i]);
+                        minY = Math.min(minY, cmd.originalValues[i + 1]);
+                        maxX = Math.max(maxX, cmd.originalValues[i]);
+                        maxY = Math.max(maxY, cmd.originalValues[i + 1]);
+                    }
+                    break;
+                case 't':
+                    minX = Math.min(minX, cmd.originalValues[0]);
+                    minY = Math.min(minY, cmd.originalValues[1]);
+                    maxX = Math.max(maxX, cmd.originalValues[0]);
+                    maxY = Math.max(maxY, cmd.originalValues[1]);
+                    break;
+                case 'a':
+                    // For arcs, just use the endpoint (simplified)
+                    minX = Math.min(minX, cmd.originalValues[5]);
+                    minY = Math.min(minY, cmd.originalValues[6]);
+                    maxX = Math.max(maxX, cmd.originalValues[5]);
+                    maxY = Math.max(maxY, cmd.originalValues[6]);
+                    break;
+            }
+        });
+        
+        return {
+            minX,
+            minY,
+            maxX,
+            maxY,
+            centerX: (minX + maxX) / 2,
+            centerY: (minY + maxY) / 2
+        };
     }
 
     adjustDescriptorPoint(commandIndex: string | number, newX: number, newY: number): void {
@@ -235,18 +900,42 @@ export class Path {
         if (command) {
             const deltaX = newX - command.endPoint[0];
             const deltaY = newY - command.endPoint[1];
+            const commandType = command.commandLetter.toLowerCase();
             
-            if (command.commandLetter.toLowerCase() === command.commandLetter) {
-                // Relative command
-                command.originalValues[command.originalValues.length - 2] += deltaX;
-                command.originalValues[command.originalValues.length - 1] += deltaY;
+            // Handle single-parameter commands (H, V) specially
+            if (commandType === 'h') {
+                // Horizontal line - only X parameter
+                if (command.commandLetter.toLowerCase() === command.commandLetter) {
+                    // Relative: adjust by delta
+                    command.originalValues[0] += deltaX;
+                } else {
+                    // Absolute: set to new X
+                    command.originalValues[0] = newX;
+                }
+                command.endPoint = [newX, command.endPoint[1]]; // Keep Y unchanged
+            } else if (commandType === 'v') {
+                // Vertical line - only Y parameter
+                if (command.commandLetter.toLowerCase() === command.commandLetter) {
+                    // Relative: adjust by delta
+                    command.originalValues[0] += deltaY;
+                } else {
+                    // Absolute: set to new Y
+                    command.originalValues[0] = newY;
+                }
+                command.endPoint = [command.endPoint[0], newY]; // Keep X unchanged
             } else {
-                // Absolute command
-                command.originalValues[command.originalValues.length - 2] = newX;
-                command.originalValues[command.originalValues.length - 1] = newY;
+                // Multi-parameter commands (M, L, C, S, Q, T, A) - standard handling
+                if (command.commandLetter.toLowerCase() === command.commandLetter) {
+                    // Relative command
+                    command.originalValues[command.originalValues.length - 2] += deltaX;
+                    command.originalValues[command.originalValues.length - 1] += deltaY;
+                } else {
+                    // Absolute command
+                    command.originalValues[command.originalValues.length - 2] = newX;
+                    command.originalValues[command.originalValues.length - 1] = newY;
+                }
+                command.endPoint = [newX, newY];
             }
-            
-            command.endPoint = [newX, newY];
         }
     }
 
